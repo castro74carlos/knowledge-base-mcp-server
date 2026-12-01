@@ -47,12 +47,15 @@ uv pip install --python .venv/bin/python -r requirements.txt
 From the existing server checkout, pull the update and refresh the runtime dependencies in the virtual environment your MCP client uses.
 
 ```bash
-git pull --ff-only
-uv pip install --python .venv/bin/python -r requirements.txt
+git pull --ff-only &&
+  uv pip install --python .venv/bin/python -r requirements.txt
 ```
 
-On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`
-in the install and verification commands.
+If the pull fails, resolve the Git error before proceeding.
+
+On Windows, run the commands separately. Continue only after the pull
+succeeds, and use `.venv\Scripts\python.exe` in place of
+`.venv/bin/python` in the install and verification commands.
 
 After the dependency install succeeds, reconnect the server in your MCP client
 or restart the IDE. Then run the verifier from the server checkout.
