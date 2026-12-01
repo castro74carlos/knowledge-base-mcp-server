@@ -17,7 +17,7 @@ A small, local [MCP](https://modelcontextprotocol.io) server that gives an AI ag
 ## Requirements
 
 - Python 3.12
-- [`uv`](https://docs.astral.sh/uv/) (used once to build the virtualenv)
+- [`uv`](https://docs.astral.sh/uv/) (used to create the virtualenv and install dependencies)
 - `fastmcp` and `markdown-it-py` (pinned in `requirements.txt`)
 
 > Commands below use `python3` (macOS/Linux). On Windows the interpreter is usually `python` — substitute accordingly.
@@ -41,6 +41,25 @@ uv pip install --python .venv/bin/python -r requirements.txt
 **Why a dedicated venv and not `uvx`?** An earlier version launched via `uvx --from fastmcp fastmcp run ...`, which re-resolved `fastmcp` from PyPI on *every* launch and failed when PyPI was unreachable (offline, or behind a VPN with TLS inspection) — `uvx` would hang ~49s then report "can't connect". Installing `fastmcp` once into a local `.venv` and launching its console binary directly removes all network from startup.
 
 > Do **not** launch with `python -m fastmcp` — `fastmcp` has no `__main__` and errors with "cannot be directly executed". Always use the venv's `fastmcp` binary.
+
+### Update an existing installation
+
+From the existing server checkout, pull the update and refresh the runtime dependencies in the virtual environment your MCP client uses.
+
+```bash
+git pull --ff-only
+uv pip install --python .venv/bin/python -r requirements.txt
+```
+
+On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`
+in the install and verification commands.
+
+After the dependency install succeeds, reconnect the server in your MCP client
+or restart the IDE. Then run the verifier from the server checkout.
+
+```bash
+.venv/bin/python verify_install.py
+```
 
 ### Automated / agent install
 
@@ -235,7 +254,8 @@ works standalone right after install. On Windows use `.venv\Scripts\python.exe`.
   failure. **Run it right after installing** and after any config change.
 
 **When to run what:**
-- After **installing or updating** the server → `verify_install.py`.
+- After **installing** the server → `verify_install.py`.
+- When **updating** the server, follow [Update an existing installation](#update-an-existing-installation).
 - Before opening a **PR**, and after any change to `server.py` → `pytest` (unit + e2e) **and** `verify_install.py`.
 - In **CI** → both; all must pass.
 
