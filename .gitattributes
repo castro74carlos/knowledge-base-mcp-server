@@ -1,0 +1,5 @@
+# Normalize line endings so cross-platform contributors don't churn diffs.
+* text=auto eol=lf
+*.py   text eol=lf
+*.md   text eol=lf
+*.json text eol=lf

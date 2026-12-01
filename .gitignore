@@ -1,0 +1,31 @@
+# --- Virtualenv (machine-specific; rebuild with uv — see README) ---
+.venv/
+venv/
+env/
+
+# --- Python bytecode / caches ---
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Private knowledge content ---
+# A user's knowledge .md files are per-user and must NOT be committed.
+# KNOWLEDGE_DIR normally points OUTSIDE this repo; this guards against a
+# user who keeps a knowledge/ folder inside the repo by mistake.
+knowledge/
+.backups/
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# --- Env files (never commit secrets) ---
+.env
+.env.*
