@@ -44,7 +44,9 @@ uv pip install --python .venv/bin/python -r requirements.txt
 
 ### Update an existing installation
 
-From the existing server checkout, pull the update and refresh the runtime dependencies in the virtual environment your MCP client uses.
+In the server checkout used by your MCP client, make sure `main` is checked
+out and tracks `origin/main`. Then pull the update and refresh the runtime
+dependencies in the existing virtual environment.
 
 ```bash
 git pull --ff-only &&
