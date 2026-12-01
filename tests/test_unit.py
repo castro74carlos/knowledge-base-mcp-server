@@ -152,6 +152,43 @@ def test_replace_section_happy(srv):
     assert "new" in content and "keep" in content and "old" not in content
 
 
+@pytest.mark.parametrize("opening_fence", ["```text", "~~~~"])
+def test_replace_section_refuses_fence_covering_next_heading(srv, opening_fence):
+    update = _fn(srv.update_knowledge_file)
+    read = _fn(srv.read_knowledge_file)
+    replace = _fn(srv.replace_knowledge_section)
+    prefix = "# Title\n\n" + "Earlier content.\n" * 30
+    tail = "## End\n\nKeep this section.\n"
+    doc = f"{prefix}\n## Setup\n\nOld setup.\n\n{tail}"
+    update("r.md", doc)
+
+    result = replace("r.md", "Setup", f"{opening_fence}\nExample")
+
+    assert "Error:" in result and "code fence" in result
+    assert read("r.md") == doc
+    assert not list(srv.BACKUP_DIR.iterdir())
+    assert read("r.md", section="End") == tail.rstrip()
+    assert "Replaced" in replace("r.md", "Setup", "New setup.")
+    assert read("r.md") == f"{prefix}\n## Setup\n\nNew setup.\n\n{tail}"
+
+
+@pytest.mark.parametrize(("body", "tail"), [
+    ("```text\n## Example\n```", "## End\n\nKeep this section.\n"),
+    ("- Item\n  ```text\n  ## Example", "## End\n\nKeep this section.\n"),
+    ("```text\n## Example", ""),
+])
+def test_replace_section_accepts_fence_confined_to_section(srv, body, tail):
+    update = _fn(srv.update_knowledge_file)
+    read = _fn(srv.read_knowledge_file)
+    replace = _fn(srv.replace_knowledge_section)
+    prefix = "# Title\n\n" + "Earlier content.\n" * 30
+    update("r.md", f"{prefix}\n## Setup\n\nOld setup.\n\n{tail}")
+
+    assert "Replaced" in replace("r.md", "Setup", body)
+    assert read("r.md") == f"{prefix}\n## Setup\n\n{body}\n\n{tail}"
+    assert read("r.md", section="Setup") == f"## Setup\n\n{body}"
+
+
 @pytest.mark.parametrize("fenced_example", [
     "```sh\n# install deps\n```",
     "   ~~~~markdown\n~~~\n## Setup\n```\n## Example\n   ~~~~",

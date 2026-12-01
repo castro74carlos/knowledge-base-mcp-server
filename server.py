@@ -228,6 +228,7 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
 
     The section includes everything from the heading until the next heading at the same
     or higher level. The heading itself is preserved; only the body is replaced.
+    A replacement that would put the next section heading inside a code fence is refused.
 
     Args:
         filename: The markdown filename
@@ -318,12 +319,21 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
     if same_heading.fullmatch(first_line.strip()):
         body = rest.strip()
 
-    _create_backup(path)
     before = content[:match.start()]
     after = content[body_end:]
     new_section = heading_line + "\n\n" + body + "\n\n"
+    replacement = before + new_section + after
+    if next_match and not next_heading.match(
+        _section_source(replacement), len(before) + len(new_section)
+    ):
+        return (
+            "Error: refusing to replace section '" + section_heading
+            + "' because a code fence would cover the next section heading. "
+            "Close the code fence before replacing the section."
+        )
 
-    path.write_text(before + new_section + after, encoding="utf-8")
+    _create_backup(path)
+    path.write_text(replacement, encoding="utf-8")
     return "Replaced section '" + section_heading + "' in " + filename
 
 
