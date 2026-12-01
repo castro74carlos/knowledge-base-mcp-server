@@ -6,6 +6,11 @@ section of the README). Format: reverse-chronological, dated `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Fixed (2026-11-30, #1)
+- Section reads and replacements now ignore headings inside fenced code blocks.
+  The `markdown-it-py` runtime dependency identifies fence boundaries, including
+  those inside Markdown lists.
+
 ### Fixed (2026-11-30, #2)
 - `replace_knowledge_section` added one blank line after the heading on every call.
   Its heading regex ended in `\s*$`, which under `re.MULTILINE` also matched the

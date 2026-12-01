@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastmcp import FastMCP
+from markdown_it import MarkdownIt
 
 # Knowledge files location. Override per-user/per-machine with the KNOWLEDGE_DIR
 # environment variable (set it in your MCP config's "env" block); otherwise falls
@@ -33,6 +34,19 @@ KNOWLEDGE_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR = KNOWLEDGE_DIR / ".backups"
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 MAX_BACKUPS_PER_FILE = 5
+_MARKDOWN = MarkdownIt("commonmark")
+
+
+def _section_source(content: str) -> str:
+    """Hide heading markers inside fenced blocks while preserving source offsets."""
+    lines = content.split("\n")
+    for token in _MARKDOWN.parse(content):
+        if token.type == "fence":
+            start, end = token.map
+            for index in range(start, end):
+                if lines[index].startswith("#"):
+                    lines[index] = "\0" + lines[index][1:]
+    return "\n".join(lines)
 
 
 def _safe_name(filename: str) -> Optional[str]:
@@ -136,16 +150,17 @@ def read_knowledge_file(filename: str, section: Optional[str] = None) -> str:
     if not section:
         return content
 
+    source = _section_source(content)
     # Exact heading first (whole heading equals `section`), then substring fallback.
     exact = re.compile(
         r"^(#{1,6})\s+" + re.escape(section) + r"\s*$", re.MULTILINE | re.IGNORECASE
     )
-    match = exact.search(content)
+    match = exact.search(source)
     if not match:
         substr = re.compile(
             r"^(#{1,6})\s+.*" + re.escape(section) + r".*$", re.MULTILINE | re.IGNORECASE
         )
-        match = substr.search(content)
+        match = substr.search(source)
     if not match:
         return "Section '" + section + "' not found in " + filename
 
@@ -155,7 +170,7 @@ def read_knowledge_file(filename: str, section: Optional[str] = None) -> str:
     next_heading = re.compile(
         r"^#{1," + str(heading_level) + r"}\s+", re.MULTILINE
     )
-    next_match = next_heading.search(content, match.end())
+    next_match = next_heading.search(source, match.end())
     end = next_match.start() if next_match else len(content)
 
     return content[start:end].rstrip()
@@ -213,6 +228,7 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
 
     The section includes everything from the heading until the next heading at the same
     or higher level. The heading itself is preserved; only the body is replaced.
+    A replacement that would put the next section heading inside a code fence is refused.
 
     Args:
         filename: The markdown filename
@@ -231,21 +247,22 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
         return "Error: " + filename + " does not exist."
 
     content = path.read_text(encoding="utf-8")
+    source = _section_source(content)
 
     # Only spaces/tabs around the heading text: `\s` also matches newlines, so the
     # match swallowed the blank lines after the heading and every replace added one.
     pattern = re.compile(
         r"^(#{1,6})[ \t]+" + re.escape(section_heading) + r"[ \t]*$", re.MULTILINE
     )
-    match = pattern.search(content)
-    if not match:
+    matches = list(pattern.finditer(source))
+    if not matches:
         msg = "Section '" + section_heading + "' not found in " + filename + "."
         if section_heading.lstrip().startswith("#"):
             msg += " Pass the heading text without the leading '#' characters."
         text = section_heading.strip().lstrip("#").strip().lower()
         near = [
             m.group(0).strip()
-            for m in re.finditer(r"^#{2,6}[ \t]+.+$", content, re.MULTILINE)
+            for m in re.finditer(r"^#{2,6}[ \t]+.+$", source, re.MULTILINE)
             if text and text in m.group(0).lstrip("#").lower()
         ]
         if near:
@@ -254,7 +271,6 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
 
     # Ambiguous heading: replacing the first match silently overwrote the wrong
     # section when a file repeated a subsection name under different parents.
-    matches = list(pattern.finditer(content))
     if len(matches) > 1:
         lines = ", ".join(str(content.count("\n", 0, m.start()) + 1) for m in matches)
         return (
@@ -264,6 +280,7 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
             "unique (e.g. prefix the parent name), or use update_knowledge_file."
         )
 
+    match = matches[0]
     heading_level = len(match.group(1))
     if heading_level == 1:
         return (
@@ -277,7 +294,7 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
     next_heading = re.compile(
         r"^#{1," + str(heading_level) + r"}\s+", re.MULTILINE
     )
-    next_match = next_heading.search(content, body_start)
+    next_match = next_heading.search(source, body_start)
     body_end = next_match.start() if next_match else len(content)
 
     replaced_size = body_end - match.start()
@@ -302,12 +319,21 @@ def replace_knowledge_section(filename: str, section_heading: str, new_content: 
     if same_heading.fullmatch(first_line.strip()):
         body = rest.strip()
 
-    _create_backup(path)
     before = content[:match.start()]
     after = content[body_end:]
     new_section = heading_line + "\n\n" + body + "\n\n"
+    replacement = before + new_section + after
+    if next_match and not next_heading.match(
+        _section_source(replacement), len(before) + len(new_section)
+    ):
+        return (
+            "Error: refusing to replace section '" + section_heading
+            + "' because a code fence would cover the next section heading. "
+            "Close the code fence before replacing the section."
+        )
 
-    path.write_text(before + new_section + after, encoding="utf-8")
+    _create_backup(path)
+    path.write_text(replacement, encoding="utf-8")
     return "Replaced section '" + section_heading + "' in " + filename
 
 
