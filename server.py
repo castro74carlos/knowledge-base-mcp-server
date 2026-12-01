@@ -34,11 +34,15 @@ KNOWLEDGE_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR = KNOWLEDGE_DIR / ".backups"
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 MAX_BACKUPS_PER_FILE = 5
-_MARKDOWN = MarkdownIt("commonmark")
+_MARKDOWN = MarkdownIt("commonmark").disable("inline")
 
 
 def _section_source(content: str) -> str:
     """Hide heading markers inside fenced blocks while preserving source offsets."""
+    # Inspect the whole source because fences can start inside lists or quotes.
+    if "```" not in content and "~~~" not in content:
+        return content
+
     lines = content.split("\n")
     for token in _MARKDOWN.parse(content):
         if token.type == "fence":

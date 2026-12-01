@@ -6,6 +6,10 @@ section of the README). Format: reverse-chronological, dated `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Performance (2026-11-30, #3)
+- Section lookups skip Markdown parsing when no fence marker is possible and use
+  block parsing to locate fences in files that contain potential markers.
+
 ### Fixed (2026-11-30, #1)
 - Section reads and replacements now ignore headings inside fenced code blocks.
   The `markdown-it-py` runtime dependency identifies fence boundaries, including

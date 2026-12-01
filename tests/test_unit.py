@@ -189,6 +189,24 @@ def test_replace_section_accepts_fence_confined_to_section(srv, body, tail):
     assert read("r.md", section="Setup") == f"## Setup\n\n{body}"
 
 
+def test_section_source_skips_parsing_without_fence_markers(srv, monkeypatch):
+    def unexpected_parse(*args, **kwargs):
+        pytest.fail("Markdown parser called without a possible fence marker")
+
+    monkeypatch.setattr(srv._MARKDOWN, "parse", unexpected_parse)
+    content = "## Setup\n\nA ``code span``, ~~strikethrough~~, and [link](https://example.com)."
+    assert srv._section_source(content) == content
+
+
+def test_section_source_skips_inline_parsing_with_fences(srv, monkeypatch):
+    def unexpected_parse(*args, **kwargs):
+        pytest.fail("Inline parser called while finding fence boundaries")
+
+    monkeypatch.setattr(srv._MARKDOWN.inline, "parse", unexpected_parse)
+    content = "## Setup\n\n[link](https://example.com)\n\n```\n## Hidden\n```\n"
+    assert srv._section_source(content) == content.replace("## Hidden", "\0# Hidden")
+
+
 @pytest.mark.parametrize("fenced_example", [
     "```sh\n# install deps\n```",
     "   ~~~~markdown\n~~~\n## Setup\n```\n## Example\n   ~~~~",
