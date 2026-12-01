@@ -2,3 +2,4 @@
 # Pinned so every user builds an identical venv. Bump deliberately via PR
 # (update this pin AND the README/CHANGELOG — see the Contributing section).
 fastmcp==4.1.0
+markdown-it-py==4.0.0

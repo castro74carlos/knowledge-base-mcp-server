@@ -152,6 +152,50 @@ def test_replace_section_happy(srv):
     assert "new" in content and "keep" in content and "old" not in content
 
 
+@pytest.mark.parametrize("fenced_example", [
+    "```sh\n# install deps\n```",
+    "   ~~~~markdown\n~~~\n## Setup\n```\n## Example\n   ~~~~",
+    "  ````markdown\n```sh\n# install deps\n```\n  `````",
+])
+def test_read_and_replace_section_ignore_fenced_boundaries(srv, fenced_example):
+    update = _fn(srv.update_knowledge_file)
+    read = _fn(srv.read_knowledge_file)
+    replace = _fn(srv.replace_knowledge_section)
+    tail = "## End\n\n" + "Keep this content.\n" * 10
+    original_section = f"## Setup\n\n{fenced_example}\n\nAfter code."
+    update("r.md", f"# Title\n\n{original_section}\n\n{tail}")
+
+    assert read("r.md", section="Setup") == original_section
+    assert "Replaced" in replace("r.md", "Setup", "new")
+    assert read("r.md") == f"# Title\n\n## Setup\n\nnew\n\n{tail}"
+
+
+def test_fenced_headings_are_excluded_from_lookup_and_suggestions(srv):
+    update = _fn(srv.update_knowledge_file)
+    read = _fn(srv.read_knowledge_file)
+    replace = _fn(srv.replace_knowledge_section)
+    doc = "# Title\n\n```markdown\n## Setup\n## Example\n```\n\n## Setup Notes\n\nreal\n"
+    update("r.md", doc)
+
+    assert read("r.md", section="Setup") == "## Setup Notes\n\nreal"
+    assert "not found" in read("r.md", section="Example")
+    assert replace("r.md", "Example", "new") == "Section 'Example' not found in r.md."
+    assert read("r.md") == doc
+
+
+def test_unclosed_list_fence_ends_at_container_boundary(srv):
+    update = _fn(srv.update_knowledge_file)
+    read = _fn(srv.read_knowledge_file)
+    replace = _fn(srv.replace_knowledge_section)
+    section = "## Setup\n\n- item\n  ```sh\n  # install deps"
+    tail = "## End\n\nKeep this content and its heading.\n"
+    update("r.md", f"# Title\n\n{section}\n\n{tail}")
+
+    assert read("r.md", section="Setup") == section
+    assert "Replaced" in replace("r.md", "Setup", "new")
+    assert read("r.md") == f"# Title\n\n## Setup\n\nnew\n\n{tail}"
+
+
 def test_replace_section_refuses_h1(srv):
     _fn(srv.update_knowledge_file)("r.md", "# Title\nbody\n")
     assert "h1" in _fn(srv.replace_knowledge_section)("r.md", "Title", "x")

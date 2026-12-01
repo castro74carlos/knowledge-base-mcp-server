@@ -18,7 +18,7 @@ A small, local [MCP](https://modelcontextprotocol.io) server that gives an AI ag
 
 - Python 3.12
 - [`uv`](https://docs.astral.sh/uv/) (used once to build the virtualenv)
-- `fastmcp` (pinned — see `requirements.txt`)
+- `fastmcp` and `markdown-it-py` (pinned in `requirements.txt`)
 
 > Commands below use `python3` (macOS/Linux). On Windows the interpreter is usually `python` — substitute accordingly.
 
@@ -29,7 +29,7 @@ A small, local [MCP](https://modelcontextprotocol.io) server that gives an AI ag
 git clone <REPO_URL> knowledge-mcp-server
 cd knowledge-mcp-server
 
-# 2. Build the dedicated virtualenv (Python 3.12) and install fastmcp into it
+# 2. Build the dedicated virtualenv (Python 3.12) and install the dependencies
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 #   (Windows: uv pip install --python .venv\Scripts\python.exe -r requirements.txt)
@@ -166,7 +166,7 @@ claude mcp list   # expect: knowledge-base ... Connected
 - **Markdown files, not a database.** Human-readable, git-diffable, editable by hand, and trivially portable. No schema, no migrations.
 - **`KNOWLEDGE_DIR` via env var.** Keeps the committed `server.py` identical for every user; each user points at their own folder from their MCP config. This is what makes the server portable.
 - **Backups + guard rails exist because a real incident happened.** A `replace_knowledge_section` call once targeted an h1 heading and destroyed a ~50 KB file. The guards are the fix: (1) refuse to replace an h1 (it has no same-level sibling, so the "section" is the whole body); (2) refuse a replace spanning >80% of the file (catches heading-level edge cases); (3) timestamped backup before every destructive op; (4) keep 5 newest per file; (5) `restore_backup` also backs up the current copy so a bad restore is itself undoable.
-- **Section addressing is regex over markdown headings, and read vs. replace differ on purpose.** Both locate a heading and take everything up to the next heading at the same-or-higher level. **`read_knowledge_file` matches leniently**: an exact heading first (whole heading equals `section`), then a substring fallback (first heading *containing* `section`). **`replace_knowledge_section` matches strictly**: the heading must equal `section_heading` exactly. So a string that reads a section may be broader than one that can replace it — when in doubt, pass the full exact heading; if a replace finds no match, its error lists the headings that contain the text. Headings should be unique within a file: replace refuses (and changes nothing) when more than one heading has the text, because picking the first one once overwrote the wrong section. Replace's heading pattern allows only spaces/tabs around the text (never newlines), so the match is exactly the heading line and repeating the same replace leaves the file unchanged. A copy of the same heading at the start of `new_content` is dropped, so the heading never ends up twice; the copy is matched at the same level, ignoring case, trailing spaces and CRLF line endings, while a deeper heading with the same text (`### Notes` under `## Notes`) is kept as content. Known limit: `#` lines inside fenced code blocks still count as headings.
+- **Section addressing is regex over markdown headings, and read vs. replace differ on purpose.** Both locate a heading and take everything up to the next heading at the same-or-higher level. **`read_knowledge_file` matches leniently**: an exact heading first (whole heading equals `section`), then a substring fallback (first heading *containing* `section`). **`replace_knowledge_section` matches strictly**: the heading must equal `section_heading` exactly. So a string that reads a section may be broader than one that can replace it — when in doubt, pass the full exact heading; if a replace finds no match, its error lists the headings that contain the text. Headings should be unique within a file: replace refuses (and changes nothing) when more than one heading has the text, because picking the first one once overwrote the wrong section. Replace's heading pattern allows only spaces/tabs around the text (never newlines), so the match is exactly the heading line and repeating the same replace leaves the file unchanged. A copy of the same heading at the start of `new_content` is dropped, so the heading never ends up twice; the copy is matched at the same level, ignoring case, trailing spaces and CRLF line endings, while a deeper heading with the same text (`### Notes` under `## Notes`) is kept as content. Both tools skip headings inside fenced code blocks, using `markdown-it-py` to find the fence boundaries.
 
 ## Troubleshooting
 
